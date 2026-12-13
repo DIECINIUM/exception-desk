@@ -42,6 +42,8 @@ class Settings(BaseSettings):
     gemini_api_key: str = ""
     gemini_model: str = DEFAULT_GEMINI_MODEL
     demo_access_code: str = ""
+    # Opt-in: print the passcode on the sign-in page (prefilled) so judges can open the demo directly.
+    show_demo_passcode: bool = False
     session_secret: str = ""
     cookie_secure: bool = False
     # Optional, local only: CA bundle for a TLS-inspecting corporate proxy.
@@ -52,7 +54,7 @@ class Settings(BaseSettings):
     def _strip_strings(cls, value: Any) -> Any:
         return value.strip() if isinstance(value, str) else value
 
-    @field_validator("cookie_secure", mode="before")
+    @field_validator("cookie_secure", "show_demo_passcode", mode="before")
     @classmethod
     def _blank_means_false(cls, value: Any) -> Any:
         return False if value == "" else value

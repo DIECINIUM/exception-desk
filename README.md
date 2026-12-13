@@ -13,6 +13,8 @@ Exception Desk helps an Indian bookkeeping firm close the messy parts of month-e
 5. Pay on Stripe’s hosted page with a test card. A signed Stripe event updates the batch to **Paid**.
 6. Reopen the batch and replay its input. The same four resolutions and the same invoice remain visible.
 
+The batch page guides each step: a four-step progress bar, a **What to do now** panel with the one action that matters next, highlighted references that link the records, and a **What happened** log of the AI call, the Stripe invoice, and the signed webhook.
+
 **Stack:** Python 3.12, FastAPI, server-rendered HTML with Jinja2, PostgreSQL, Alembic, the OpenAI Responses API (or Gemini through its OpenAI-compatible endpoint), and Stripe Invoicing. Deploy the app and database on Render. [OpenAI quickstart](https://developers.openai.com/api/docs/quickstart) · [Stripe Invoicing quickstart](https://docs.stripe.com/invoicing/integration/quickstart) · [Render FastAPI guide](https://render.com/docs/deploy-fastapi)
 
 ## Before you start
@@ -49,6 +51,7 @@ Fill in `.env` using the settings below. The local database URL assumes the `db`
 | `GEMINI_MODEL` | `gemini-flash-lite-latest` (answers the six cases in about 3 seconds), or another Gemini model with JSON-schema output | Same |
 | `AI_PROVIDER` | `auto` (OpenAI if its key is set, otherwise Gemini), `openai`, or `gemini` | Same |
 | `DEMO_ACCESS_CODE` | Passcode for opening a demo review session | Strong private passcode to share with judges |
+| `SHOW_DEMO_PASSCODE` | `true` prints the passcode, prefilled, on the sign-in page | `true` in `render.yaml`, so judges need only the URL; `false` to share it privately |
 | `SESSION_SECRET` | Random value for signing session cookies | Separate random value |
 | `COOKIE_SECURE` | `false` for localhost HTTP | `true` for hosted HTTPS |
 | `SSL_CERT_FILE` | Optional: PEM bundle for a TLS-inspecting corporate proxy, applied to Stripe and OpenAI calls | Leave unset |
@@ -97,7 +100,7 @@ pytest
 
 5. Once the public HTTPS URL is reachable, switch to the same **Stripe sandbox** and open Workbench → Webhooks. Add an event destination for **Your account**, choose snapshot events, select `invoice.paid`, and set the endpoint to `https://<your-service>.onrender.com/webhooks/stripe`. Alternatively, run `python -m scripts.stripe_setup webhook https://<your-service>.onrender.com/webhooks/stripe` locally; it creates the same snapshot endpoint and prints its signing secret.
 6. Copy that endpoint’s signing secret into Render as `STRIPE_WEBHOOK_SECRET`. Save and redeploy. Hosted and local listeners have separate signing secrets.
-7. Test the published URL in a private browser window. With a fresh batch, pay a real sandbox invoice through the hosted page and check for both a successful webhook delivery in Workbench and **Paid** in the app. Refresh the app to verify the state persists. Share the URL and provide the judge passcode through the approved private submission channel.
+7. Test the published URL in a private browser window. With a fresh batch, pay a real sandbox invoice through the hosted page and check for both a successful webhook delivery in Workbench and **Paid** in the app. Refresh the app to verify the state persists. Share the URL. With `SHOW_DEMO_PASSCODE=true` the sign-in page shows the passcode; otherwise provide it through the approved private submission channel.
 
 [Render Postgres](https://render.com/docs/postgresql-creating-connecting) · [Render environment settings](https://render.com/docs/configure-environment-variables) · [Render health checks](https://render.com/docs/health-checks) · [Stripe webhooks](https://docs.stripe.com/webhooks)
 

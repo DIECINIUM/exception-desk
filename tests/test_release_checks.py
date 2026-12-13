@@ -21,6 +21,7 @@ from app.review import AISuggestion, AISuggestionSet
 from app.settings import Settings, normalize_database_url
 from tests.conftest import (
     CUSTOMER_ID,
+    PASSCODE,
     EXPECTED_VERIFIABLE,
     Desk,
     FakeStripe,
@@ -527,6 +528,8 @@ def test_ai_suggestions_are_validated_saved_and_add_nothing(database_url, fake_s
         html = desk.page(batch_id)
         assert "Live AI suggestions" in html and "2 invalid suggestion(s)" in html
         assert "Refund rf_CNV_4410 cites charge" in html and "Not a match" in html
+        assert "AI verdicts:</strong> Possible match ×1 · Not a match ×1." in html
+        assert "the records show the proposed fix is wrong" in html  # plain meaning of the verdict
         assert "Made-up receipt" not in html
         assert '<span class="stat__value">$0.00</span>' in html  # suggestions add $0
 
@@ -600,11 +603,14 @@ def test_gemini_suggestions_are_validated_and_saved(database_url, fake_stripe):
         desk = Desk(client)
         desk.login()
         batch_id = desk.start_batch()
-        assert "Run one Gemini pass" in desk.page(batch_id)
+        fresh = desk.page(batch_id)
+        assert "Run one Gemini pass" in fresh
+        assert "The AI suggests, for each exception" in fresh and "You decide, and only that is billed" in fresh
         desk.post(f"/batches/{batch_id}/suggest")
         html = desk.page(batch_id)
         assert "Live AI suggestions" in html and "gemini-test-flash" in html
         assert "RCT-3001 matches Staples" in html
+        assert "Possible match ×1 · Needs review ×1" in html
         assert '<span class="stat__value">$0.00</span>' in html
 
     request = fake.requests[0]
@@ -630,3 +636,58 @@ def test_gemini_refusal_falls_back_to_manual_review(database_url, fake_stripe):
         desk.post(f"/batches/{batch_id}/suggest")
         html = desk.page(batch_id)
         assert "AI unavailable: the model declined to answer" in html and "Manual review" in html
+
+
+# --- Guided UI and judge access ---------------------------------------------------------------------
+
+
+def test_judge_passcode_is_shown_only_when_enabled(database_url, fake_stripe):
+    hidden = create_app(make_settings(database_url), stripe_factory=lambda _: fake_stripe)
+    with TestClient(hidden) as client:
+        html = client.get("/").text
+        assert PASSCODE not in html and "For judges" not in html
+
+    shown = create_app(make_settings(database_url, show_demo_passcode=True), stripe_factory=lambda _: fake_stripe)
+    with TestClient(shown, follow_redirects=False) as client:
+        html = client.get("/").text
+        assert "For judges" in html and f'value="{PASSCODE}"' in html
+        assert Desk(client).login().status_code == 303  # the prefilled passcode opens the desk
+
+
+def test_guide_walks_through_the_four_steps(desk, fake_stripe):
+    batch_id = desk.start_batch()  # no AI key in the default test settings: manual review
+    html = desk.page(batch_id)
+    assert "Step 2 of 4" in html and "Decide each exception · 6 of 6 left" in html
+    assert "Close batch &amp; create invoice" not in html  # offered once every exception is decided
+
+    desk.resolve_sample(batch_id)
+    html = desk.page(batch_id)
+    assert "Step 3 of 4" in html and "Close batch &amp; create invoice" in html
+    assert "<strong>$4.00</strong> (4 verified × $1.00)" in html
+
+    assert desk.close(batch_id).status_code == 303
+    html = desk.page(batch_id)
+    assert "Step 4 of 4" in html and "Pay test invoice" in html and "4242 4242 4242 4242" in html
+    assert "Stripe invoice" in html and "created for $4.00." in html  # activity log
+
+    remote = next(iter(fake_stripe.invoices.values()))
+    assert send_event(desk, event_payload(paid_invoice_object(remote))).status_code == 200
+    html = desk.page(batch_id)
+    assert "Done · all 4 steps complete" in html and "Paid $4.00" in html
+    assert "Stripe sent a signed invoice.paid event. Batch marked Paid." in html
+
+
+def test_shared_references_and_matching_amounts_are_highlighted(desk):
+    html = desk.page(desk.start_batch())
+    assert '<mark class="ref">BT-88412071</mark>' in html  # links LED-2001/LED-2002 to BNK-1001
+    assert '<mark class="ref">ch_CNV_88213</mark>' in html  # refund cites the original charge
+    assert "ch_CNV_79120" in html and '<mark class="ref">ch_CNV_79120</mark>' not in html  # distractor
+    assert '<mark class="amount" title="Same amount as the exception">$63.27</mark>' in html  # RCT-3001
+    assert '<mark class="amount" title="Same amount as the exception">$36.27</mark>' not in html  # RCT-3002
+
+
+def test_highlighting_escapes_html():
+    from app.main import mark_refs
+
+    assert str(mark_refs("<b>BT-1</b>", {"BT-1"})) == '&lt;b&gt;<mark class="ref">BT-1</mark>&lt;/b&gt;'
+    assert str(mark_refs("<i>x</i>", set())) == "&lt;i&gt;x&lt;/i&gt;"

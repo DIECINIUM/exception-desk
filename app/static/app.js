@@ -21,6 +21,21 @@
     }, 0);
   });
 
+  // "Copy" buttons, for example next to the Stripe test card number.
+  document.addEventListener("click", function (event) {
+    var button = event.target.closest("[data-copy]");
+    if (!button || !navigator.clipboard) {
+      return;
+    }
+    navigator.clipboard.writeText(button.dataset.copy).then(function () {
+      var label = button.textContent;
+      button.textContent = "Copied";
+      window.setTimeout(function () {
+        button.textContent = label;
+      }, 1500);
+    });
+  });
+
   // Pages restored from the back/forward cache may show stale state.
   window.addEventListener("pageshow", function (event) {
     if (event.persisted) {

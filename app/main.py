@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import hmac
 import logging
+import re
 import secrets
 import threading
 import time
 import uuid
-from collections import deque
+from collections import Counter, deque
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -19,6 +20,7 @@ from fastapi import APIRouter, Depends, FastAPI, Form, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from markupsafe import Markup, escape
 from sqlalchemy import select, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
@@ -62,7 +64,26 @@ DISPOSITION_LABELS = {
     "needs_review": "Needs review",
     "not_a_match": "Not a match",
 }
+# Plain-language meaning of each AI verdict, shown next to the label.
+DISPOSITION_MEANINGS = {
+    "possible_match": "the evidence supports the proposed fix",
+    "needs_review": "not enough evidence to decide",
+    "not_a_match": "the records show the proposed fix is wrong",
+}
 BATCH_STATE_LABELS = {"open": "Open", "closed": "Invoiced", "paid": "Paid"}
+
+# The four steps shown at the top of a batch, and which one each stage of the demo is on.
+STEPS = (
+    ("AI suggests", "points to supporting records"),
+    ("You verify", "only verified fixes are billed"),
+    ("Stripe invoice", "one invoice per batch"),
+    ("Client pays", "signed webhook confirms"),
+)
+STAGE_STEP = {"ai": 1, "verify": 2, "nothing": 2, "close": 3, "creating": 3, "problem": 3, "pay": 4, "paid": 5}
+
+# References such as BT-88412071, ch_CNV_88213, or IMP-0452. A reference that appears in more than
+# one record of a case is highlighted, so the reviewer can see how the records link up.
+REF_PATTERN = re.compile(r"\b[A-Za-z]{1,4}[-_][A-Za-z0-9_-]*\d[A-Za-z0-9_-]*\b")
 
 
 def format_when(value: datetime | None) -> str:
@@ -72,12 +93,50 @@ def format_when(value: datetime | None) -> str:
     return f"{value:%b} {value.day}, {value:%Y %H:%M} UTC"
 
 
+def format_clock(value: datetime | None) -> str:
+    if value is None:
+        return "—"
+    return f"{value.astimezone(timezone.utc):%H:%M} UTC"
+
+
+def record_refs(record: dict[str, Any]) -> set[str]:
+    refs = {record["id"]}
+    for value in (record.get("description") or "", *(record.get("fields") or {}).values()):
+        refs.update(REF_PATTERN.findall(str(value)))
+    return refs
+
+
+def shared_refs(records: list[dict[str, Any]]) -> set[str]:
+    counts: Counter[str] = Counter()
+    for record in records:
+        counts.update(record_refs(record))
+    return {ref for ref, seen in counts.items() if seen > 1}
+
+
+def mark_refs(value: Any, shared: set[str] | None = None) -> Markup:
+    """Escape text and wrap references shared between records in <mark>."""
+    content = "" if value is None else str(value)
+    if not shared:
+        return escape(content)
+    parts, last = [], 0
+    for match in REF_PATTERN.finditer(content):
+        if match.group(0) in shared:
+            parts.append(escape(content[last : match.start()]))
+            parts.append(Markup('<mark class="ref">{}</mark>').format(match.group(0)))
+            last = match.end()
+    parts.append(escape(content[last:]))
+    return Markup("").join(parts)
+
+
 templates = Jinja2Templates(directory=BASE_DIR / "templates")
 templates.env.filters["usd"] = billing.format_usd
 templates.env.filters["when"] = format_when
+templates.env.filters["clock"] = format_clock
+templates.env.filters["mark_refs"] = mark_refs
 templates.env.globals.update(
     kind_labels=KIND_LABELS,
     disposition_labels=DISPOSITION_LABELS,
+    disposition_meanings=DISPOSITION_MEANINGS,
     unit_amount=billing.UNIT_AMOUNT_CENTS,
 )
 
@@ -191,6 +250,11 @@ def redirect(path: str) -> RedirectResponse:
     return RedirectResponse(path, status_code=303)
 
 
+def access_context(settings: Settings, error: str | None = None) -> dict[str, Any]:
+    """Sign-in page values. The passcode is shown only when SHOW_DEMO_PASSCODE is enabled."""
+    return {"error": error, "judge_passcode": settings.demo_access_code if settings.show_demo_passcode else ""}
+
+
 # --- View models ------------------------------------------------------------------------------
 
 
@@ -221,7 +285,88 @@ def ai_panel(batch: Batch, settings: Settings, fresh: bool) -> dict[str, Any]:
             f"Run one {settings.ai_provider_label} pass ({settings.ai_model}) to suggest evidence for every case. "
             "Suggestions add $0 until you verify them."
         )
+        if can_run:
+            return {"mode": "ready", "label": "AI ready", "detail": detail, "can_run": True}
     return {"mode": "manual", "label": "Manual review", "detail": detail, "can_run": can_run}
+
+
+def ai_summary(batch: Batch) -> str:
+    """Count of saved AI verdicts, e.g. 'Possible match ×4 · Needs review ×1 · Not a match ×1'."""
+    if not review.has_saved_suggestions(batch):
+        return ""
+    verdicts = Counter(item["disposition"] for item in (batch.ai_suggestions or {}).get("items", {}).values())
+    return " · ".join(f"{label} ×{verdicts[key]}" for key, label in DISPOSITION_LABELS.items() if verdicts[key])
+
+
+def batch_stage(status_key: str, counts: dict[str, int], decided: int, ai: dict[str, Any]) -> str:
+    """Where the demo is: drives the step bar and the "what to do now" panel."""
+    if status_key == "paid":
+        return "paid"
+    if status_key == "awaiting_payment":
+        return "pay"
+    if status_key == "creating":
+        return "creating"
+    if status_key != "open":
+        return "problem"
+    if ai["can_run"] and decided == 0:
+        return "ai"
+    if counts[Decision.PENDING]:
+        return "verify"
+    return "close" if counts[Decision.VERIFIED] else "nothing"
+
+
+def progress_steps(stage: str, ai_used: bool) -> list[dict[str, Any]]:
+    current = STAGE_STEP[stage]
+    steps = []
+    for number, (title, hint) in enumerate(STEPS, start=1):
+        if number < current:
+            state = "done" if number != 1 or ai_used else "skipped"
+        else:
+            state = "current" if number == current else "todo"
+        if state == "skipped":
+            hint = "skipped · manual review"
+        steps.append({"number": number, "title": title, "hint": hint, "state": state})
+    return steps
+
+
+def batch_activity(
+    batch: Batch, cases: list[Any], invoice: Invoice | None, counts: dict[str, int]
+) -> list[dict[str, Any]]:
+    """Plain-language log of what the app has done for this batch, oldest first."""
+    items: list[tuple[datetime | None, str]] = [
+        (batch.created_at, f"Imported {len(cases)} exceptions from the sample bank feed.")
+    ]
+    if review.has_saved_suggestions(batch):
+        found = len((batch.ai_suggestions or {}).get("items", {}))
+        items.append(
+            (
+                batch.ai_generated_at,
+                f"AI ({batch.ai_model}) reviewed {found} exceptions: {ai_summary(batch)}. Suggestions only, $0.",
+            )
+        )
+    decided_at = [case.decided_at for case in cases if case.decision != Decision.PENDING and case.decided_at]
+    if decided_at:
+        parts = [
+            f"{counts[key]} {label}"
+            for key, label in (
+                (Decision.VERIFIED, "verified"),
+                (Decision.REJECTED, "rejected"),
+                (Decision.LEFT_OPEN, "left open"),
+            )
+            if counts[key]
+        ]
+        items.append((max(decided_at), "Bookkeeper decisions: " + ", ".join(parts) + "."))
+    if batch.closed_at:
+        items.append((batch.closed_at, "Batch closed. Decisions are locked for billing."))
+    if invoice is not None and invoice.finalized_at:
+        ref = invoice.stripe_invoice_number or invoice.stripe_invoice_id
+        items.append(
+            (invoice.finalized_at, f"Stripe invoice {ref} created for {billing.format_usd(invoice.amount_cents)}.")
+        )
+    if invoice is not None and invoice.paid_at:
+        items.append((invoice.paid_at, "Stripe sent a signed invoice.paid event. Batch marked Paid."))
+    dated = [(at, message) for at, message in items if at is not None]
+    return [{"at": at, "text": message} for at, message in sorted(dated, key=lambda item: item[0])]
 
 
 def batch_context(
@@ -233,7 +378,7 @@ def batch_context(
     editable = batch.state == "open"
 
     case_views = []
-    for case in cases:
+    for position, case in enumerate(cases, start=1):
         suggestion = saved.get(case.case_ref)
         suggested = (
             set(suggestion["suggested_evidence_ids"])
@@ -241,17 +386,22 @@ def batch_context(
             else set()
         )
         checked = set(case.linked_evidence_ids) if case.decision == Decision.VERIFIED else suggested
+        source, evidence = case.payload["source_records"], case.payload["evidence_records"]
         case_views.append(
             {
                 "ref": case.case_ref,
+                "position": position,
                 "type_label": TYPE_LABELS.get(case.type, case.type),
                 "title": case.payload["title"],
                 "summary": case.payload["summary"],
                 "proposed_resolution": case.payload["proposed_resolution"],
-                "source_records": case.payload["source_records"],
-                "evidence_records": case.payload["evidence_records"],
+                "source_records": source,
+                "evidence_records": evidence,
+                "shared": shared_refs(source + evidence),
+                "source_amounts": {abs(r["amount_cents"]) for r in source if r.get("amount_cents") is not None},
                 "decision": case.decision,
                 "decision_label": DECISION_LABELS[case.decision],
+                "expanded": editable and case.decision == Decision.PENDING,
                 "linked": list(case.linked_evidence_ids),
                 "verified_at": case.verified_at,
                 "decided_at": case.decided_at,
@@ -266,6 +416,8 @@ def batch_context(
     for case in cases:
         counts[case.decision] += 1
     status_key, status_label = billing.display_status(batch, invoice)
+    ai = ai_panel(batch, settings, fresh_ai)
+    stage = batch_stage(status_key, counts, len(cases) - counts[Decision.PENDING], ai)
 
     if invoice is not None:  # frozen snapshot
         included = list(invoice.case_ids)
@@ -273,8 +425,12 @@ def batch_context(
     else:  # live preview while the batch is open
         included = [case.case_ref for case in cases if case.decision == Decision.VERIFIED]
         quantity, amount = len(included), len(included) * billing.UNIT_AMOUNT_CENTS
+    # While the batch is open, undecided cases are listed separately from the ones decided as free.
+    undecided = [] if invoice is not None else [c.case_ref for c in cases if c.decision == Decision.PENDING]
     excluded = [
-        (case.case_ref, DECISION_LABELS[case.decision]) for case in cases if case.case_ref not in included
+        (case.case_ref, DECISION_LABELS[case.decision])
+        for case in cases
+        if case.case_ref not in included and case.case_ref not in undecided
     ]
     if status_key == "paid":
         amount_due, due_label = 0, f"Due · {billing.format_usd(amount)} paid"
@@ -292,18 +448,30 @@ def batch_context(
         "short_id": short_id(batch.id),
         "batches": batches,
         "cases": case_views,
-        "counts": {"total": len(cases), **counts},
+        "counts": {
+            "total": len(cases),
+            "not_billed": counts[Decision.REJECTED] + counts[Decision.LEFT_OPEN],
+            **counts,
+        },
         "editable": editable,
         "invoice": invoice,
         "status_key": status_key,
         "status_label": status_label,
         "included": included,
+        "undecided": undecided,
         "excluded": excluded,
         "quantity": quantity,
         "amount": amount,
         "amount_due": amount_due,
         "due_label": due_label,
-        "ai": ai_panel(batch, settings, fresh_ai),
+        "ai": ai,
+        "ai_summary": ai_summary(batch),
+        "stage": stage,
+        "step": min(STAGE_STEP[stage], len(STEPS)),
+        "steps": progress_steps(stage, review.has_saved_suggestions(batch)),
+        "next_case": next((case.case_ref for case in cases if case.decision == Decision.PENDING), None),
+        "activity": batch_activity(batch, cases, invoice, counts),
+        "provider_label": settings.ai_provider_label,
     }
 
 
@@ -339,7 +507,7 @@ def healthz(request: Request) -> JSONResponse:
 def index(request: Request, db: DB) -> Response:
     owner = request.session.get("owner")
     if not owner:
-        return render(request, "access.html", {"error": None})
+        return render(request, "access.html", access_context(request.app.state.settings))
     latest = review.list_batches(db, owner, limit=1)
     if latest:
         return redirect(f"/batches/{latest[0].id}")
@@ -354,11 +522,11 @@ def access(request: Request, csrf_token: CSRFField = "", code: Annotated[str, Fo
     client = request.client.host if request.client else "unknown"
     if limiter.blocked(client):
         return render(
-            request, "access.html", {"error": "Too many attempts. Wait a few minutes and try again."}, 429
+            request, "access.html", access_context(settings, "Too many attempts. Wait a few minutes and try again."), 429
         )
     if not hmac.compare_digest(code.strip().encode(), settings.demo_access_code.encode()):
         limiter.record_failure(client)
-        return render(request, "access.html", {"error": "That passcode didn't work."}, 401)
+        return render(request, "access.html", access_context(settings, "That passcode didn't work."), 401)
     limiter.reset(client)
     request.session.clear()
     request.session["owner"] = secrets.token_urlsafe(24)

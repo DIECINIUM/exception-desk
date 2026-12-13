@@ -1,0 +1,22 @@
+<section class="howto" aria-label="How the demo works">
+  <div class="howto__step">
+    <span class="howto__num">1</span>
+    <h3>AI suggests evidence</h3>
+    <p>AI reads each exception and points to the bank lines, receipts, or logs that support a fix.</p>
+  </div>
+  <div class="howto__step">
+    <span class="howto__num">2</span>
+    <h3>A bookkeeper verifies</h3>
+    <p>You check the evidence and verify, reject, or leave each fix open. AI never bills anything.</p>
+  </div>
+  <div class="howto__step">
+    <span class="howto__num">3</span>
+    <h3>Stripe invoices usage</h3>
+    <p>Closing the batch creates one Stripe invoice: {{ unit_amount|usd }} × verified fixes.</p>
+  </div>
+  <div class="howto__step">
+    <span class="howto__num">4</span>
+    <h3>Webhook confirms payment</h3>
+    <p>The client pays on Stripe's page. A signed Stripe event marks the batch Paid.</p>
+  </div>
+</section>

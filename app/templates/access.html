@@ -1,22 +1,40 @@
 {% extends "base.html" %}
 {% block title %}Sign in · Exception Desk{% endblock %}
 {% block content %}
-<section class="card access">
-  <p class="eyebrow">Usage-based bookkeeping review</p>
-  <h1>Month-end exceptions, resolved with evidence</h1>
+<section class="hero">
+  <p class="eyebrow">Stripe usage-based billing demo</p>
+  <h1>Bookkeeping exceptions, fixed with evidence and billed per fix</h1>
   <p class="lead">
-    {{ fixture.firm.name }} in {{ fixture.firm.location }} closes the books for
-    {{ fixture.business.name }}, a U.S. small business. AI suggests evidence for unmatched refunds,
-    missing receipts, and duplicate entries. A bookkeeper verifies each one, and the client pays
-    {{ unit_amount|usd }} per verified resolution on a Stripe-hosted sandbox invoice.
+    {{ fixture.firm.name }} ({{ fixture.firm.location }}) closes the {{ fixture.business.close_period }} books for
+    {{ fixture.business.name }} ({{ fixture.business.location }}). Some transactions don't match up:
+    duplicate entries, missing receipts, a refund with no matching charge. This desk resolves them, and the
+    client pays {{ unit_amount|usd }} for each fix a bookkeeper verifies.
   </p>
+</section>
+
+{% include "_how_it_works.html" %}
+
+<section class="card access">
+  <h2>Open the demo</h2>
+  {% if judge_passcode %}
+  <div class="judge-note" role="note">
+    <span class="pill pill--ok">For judges</span>
+    <span>The demo passcode is <code class="passcode">{{ judge_passcode }}</code>. It's already filled in below.</span>
+  </div>
+  {% endif %}
   <form method="post" action="/access" class="access__form">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <label for="code">Demo passcode</label>
-    <input id="code" name="code" type="password" autocomplete="current-password" required autofocus>
+    <div class="access__row">
+      <input id="code" name="code" required autofocus
+             {% if judge_passcode %}type="text" value="{{ judge_passcode }}" autocomplete="off"{% else %}type="password" autocomplete="current-password"{% endif %}>
+      <button type="submit" class="btn btn--primary">Open the review desk</button>
+    </div>
     {% if error %}<p class="form-error" role="alert">{{ error }}</p>{% endif %}
-    <button type="submit" class="btn btn--primary">Open the review desk</button>
   </form>
-  <p class="muted small">Each sign-in starts a private session. Batches are visible only to the session that created them.</p>
+  <p class="muted small">
+    All data is synthetic, and payments run in Stripe's test mode, so no real money moves.
+    Each sign-in gets its own private session.
+  </p>
 </section>
 {% endblock %}

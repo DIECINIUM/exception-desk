@@ -1,17 +1,30 @@
 {% extends "base.html" %}
-{% block title %}Start a batch · Exception Desk{% endblock %}
+{% block title %}Start the demo · Exception Desk{% endblock %}
 {% block content %}
-<section class="card empty">
-  <p class="eyebrow">{{ fixture.business.close_period }} close</p>
+<section class="hero">
+  <p class="eyebrow">{{ fixture.business.close_period }} close · {{ fixture.business.name }}</p>
   <h1>Start a review batch</h1>
   <p class="lead">
-    Import the sample bank feed for {{ fixture.business.name }} ({{ fixture.business.location }}):
-    six exceptions with their ledger entries, receipts, and import logs. Nothing is billed until a
-    bookkeeper verifies a resolution.
+    A batch loads the client's sample bank feed: six exceptions with their ledger entries, receipts, and
+    import logs. You'll review them in four steps. Nothing is billed until you verify a fix.
   </p>
-  <form method="post" action="/batches">
+</section>
+
+{% include "_how_it_works.html" %}
+
+<section class="card start">
+  <div>
+    <h2>What's in the sample</h2>
+    <ul class="plain-list">
+      <li><strong>2</strong> duplicate entries (the same charge booked twice)</li>
+      <li><strong>2</strong> missing receipts (one can be found, one can't)</li>
+      <li><strong>1</strong> refund with no matching charge</li>
+      <li><strong>1</strong> suspected duplicate that turns out to be two real purchases</li>
+    </ul>
+  </div>
+  <form method="post" action="/batches" data-busy-label="Loading…">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <button type="submit" class="btn btn--primary">Start fresh batch</button>
+    <button type="submit" class="btn btn--primary btn--large">Start fresh batch</button>
   </form>
 </section>
 {% endblock %}

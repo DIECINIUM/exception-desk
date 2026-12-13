@@ -89,6 +89,7 @@ def make_settings(database_url: str, **overrides: Any) -> Settings:
         "gemini_api_key": "",
         "gemini_model": "gemini-flash-lite-latest",
         "demo_access_code": PASSCODE,
+        "show_demo_passcode": False,
         "session_secret": "s" * 40,
         "cookie_secure": False,
         "ssl_cert_file": "",

@@ -40,6 +40,10 @@ services:
         value: "*"
       - key: DEMO_ACCESS_CODE
         sync: false
+      # Show the passcode (prefilled) on the sign-in page so judges need only the URL.
+      # Set to "false" to require sharing the passcode privately instead.
+      - key: SHOW_DEMO_PASSCODE
+        value: "true"
       - key: STRIPE_SECRET_KEY
         sync: false
       - key: STRIPE_CUSTOMER_ID
