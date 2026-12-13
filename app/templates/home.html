@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Start a batch · Exception Desk{% endblock %}
+{% block content %}
+<section class="card empty">
+  <p class="eyebrow">{{ fixture.business.close_period }} close</p>
+  <h1>Start a review batch</h1>
+  <p class="lead">
+    Import the sample bank feed for {{ fixture.business.name }} ({{ fixture.business.location }}):
+    six exceptions with their ledger entries, receipts, and import logs. Nothing is billed until a
+    bookkeeper verifies a resolution.
+  </p>
+  <form method="post" action="/batches">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button type="submit" class="btn btn--primary">Start fresh batch</button>
+  </form>
+</section>
+{% endblock %}

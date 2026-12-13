@@ -1,0 +1,255 @@
+{
+  "version": "demo-2026-11-v1",
+  "business": {
+    "name": "Juniper & Oak Home Goods LLC",
+    "location": "Portland, Oregon, USA",
+    "industry": "Online home-goods retailer",
+    "close_period": "November 2026"
+  },
+  "firm": {
+    "name": "Ledgerline Bookkeeping Services",
+    "location": "Pune, India"
+  },
+  "records": [
+    {
+      "id": "BNK-1001",
+      "kind": "bank_transaction",
+      "date": "2026-11-03",
+      "description": "NOTION LABS INC SAN FRANCISCO CA",
+      "amount_cents": -9600,
+      "fields": {"Bank txn ID": "BT-88412071", "Account": "Checking ••4821", "Memo": "NTN-INV-7731"}
+    },
+    {
+      "id": "BNK-1002",
+      "kind": "bank_transaction",
+      "date": "2026-11-06",
+      "description": "HARBORLINE PACKAGING CO ACH PMT",
+      "amount_cents": -128450,
+      "fields": {"Bank txn ID": "BT-88415530", "Account": "Checking ••4821", "Memo": "ACH 556120 / inv HP-20931"}
+    },
+    {
+      "id": "BNK-1003",
+      "kind": "bank_transaction",
+      "date": "2026-11-09",
+      "description": "STAPLES 0874 PORTLAND OR",
+      "amount_cents": -6327,
+      "fields": {"Bank txn ID": "BT-88419012", "Account": "Visa ••5512"}
+    },
+    {
+      "id": "BNK-1004",
+      "kind": "bank_transaction",
+      "date": "2026-10-28",
+      "description": "CANVA* PRO TEAM",
+      "amount_cents": -11999,
+      "fields": {"Bank txn ID": "BT-88401187", "Account": "Visa ••5512", "Processor charge": "ch_CNV_88213"}
+    },
+    {
+      "id": "BNK-1005",
+      "kind": "bank_transaction",
+      "date": "2026-11-14",
+      "description": "CANVA* REFUND",
+      "amount_cents": 11999,
+      "fields": {"Bank txn ID": "BT-88423344", "Account": "Visa ••5512", "Refund reference": "rf_CNV_4410 for charge ch_CNV_88213"}
+    },
+    {
+      "id": "BNK-1006",
+      "kind": "bank_transaction",
+      "date": "2026-09-28",
+      "description": "CANVA* PRO TEAM",
+      "amount_cents": -11999,
+      "fields": {"Bank txn ID": "BT-88377602", "Account": "Visa ••5512", "Processor charge": "ch_CNV_79120"}
+    },
+    {
+      "id": "BNK-1007",
+      "kind": "bank_transaction",
+      "date": "2026-11-18",
+      "description": "BLUE HERON CATERING PORTLAND OR",
+      "amount_cents": -41200,
+      "fields": {"Bank txn ID": "BT-88427761", "Account": "Visa ••5512"}
+    },
+    {
+      "id": "BNK-1008",
+      "kind": "bank_transaction",
+      "date": "2026-11-12",
+      "description": "ULINE *SHIP SUPPLIES",
+      "amount_cents": -24900,
+      "fields": {"Bank txn ID": "BT-88421005", "Account": "Checking ••4821", "Memo": "Uline invoice INV-55120"}
+    },
+    {
+      "id": "BNK-1009",
+      "kind": "bank_transaction",
+      "date": "2026-11-19",
+      "description": "ULINE *SHIP SUPPLIES",
+      "amount_cents": -24900,
+      "fields": {"Bank txn ID": "BT-88428840", "Account": "Checking ••4821", "Memo": "Uline invoice INV-55187"}
+    },
+    {
+      "id": "LED-2001",
+      "kind": "ledger_entry",
+      "date": "2026-11-03",
+      "description": "Notion Labs — workspace subscription",
+      "amount_cents": 9600,
+      "fields": {"Journal": "JE-1103-014", "Account": "6120 Software subscriptions", "Source bank txn": "BT-88412071", "Created by": "Bank feed rule"}
+    },
+    {
+      "id": "LED-2002",
+      "kind": "ledger_entry",
+      "date": "2026-11-03",
+      "description": "Notion Labs — workspace subscription",
+      "amount_cents": 9600,
+      "fields": {"Journal": "JE-1104-002", "Account": "6120 Software subscriptions", "Source bank txn": "BT-88412071", "Created by": "Manual entry from client email"}
+    },
+    {
+      "id": "LED-2003",
+      "kind": "ledger_entry",
+      "date": "2026-11-06",
+      "description": "Harborline Packaging — inv HP-20931",
+      "amount_cents": 128450,
+      "fields": {"Journal": "JE-1107-021", "Account": "5010 Packaging supplies", "Source bank txn": "BT-88415530", "Import batch": "IMP-0451"}
+    },
+    {
+      "id": "LED-2004",
+      "kind": "ledger_entry",
+      "date": "2026-11-06",
+      "description": "Harborline Packaging — inv HP-20931",
+      "amount_cents": 128450,
+      "fields": {"Journal": "JE-1108-005", "Account": "5010 Packaging supplies", "Source bank txn": "BT-88415530", "Import batch": "IMP-0452"}
+    },
+    {
+      "id": "LED-2005",
+      "kind": "ledger_entry",
+      "date": "2026-11-09",
+      "description": "Staples — office supplies",
+      "amount_cents": 6327,
+      "fields": {"Journal": "JE-1109-008", "Account": "6010 Office supplies", "Source bank txn": "BT-88419012", "Receipt": "Missing"}
+    },
+    {
+      "id": "LED-2006",
+      "kind": "ledger_entry",
+      "date": "2026-11-14",
+      "description": "Uncategorized deposit — CANVA* REFUND",
+      "amount_cents": 11999,
+      "fields": {"Journal": "JE-1114-003", "Account": "4990 Uncategorized income", "Source bank txn": "BT-88423344", "Status": "Unmatched credit"}
+    },
+    {
+      "id": "LED-2007",
+      "kind": "ledger_entry",
+      "date": "2026-10-28",
+      "description": "Canva Pro Team — design software",
+      "amount_cents": 11999,
+      "fields": {"Journal": "JE-1028-011", "Account": "6120 Software subscriptions", "Source bank txn": "BT-88401187"}
+    },
+    {
+      "id": "LED-2008",
+      "kind": "ledger_entry",
+      "date": "2026-11-18",
+      "description": "Blue Heron Catering — client lunch",
+      "amount_cents": 41200,
+      "fields": {"Journal": "JE-1118-006", "Account": "6420 Meals", "Source bank txn": "BT-88427761", "Receipt": "Missing"}
+    },
+    {
+      "id": "LED-2009",
+      "kind": "ledger_entry",
+      "date": "2026-11-12",
+      "description": "Uline — shipping boxes",
+      "amount_cents": 24900,
+      "fields": {"Journal": "JE-1112-010", "Account": "5020 Shipping supplies", "Source bank txn": "BT-88421005", "Vendor invoice": "INV-55120"}
+    },
+    {
+      "id": "LED-2010",
+      "kind": "ledger_entry",
+      "date": "2026-11-19",
+      "description": "Uline — shipping boxes",
+      "amount_cents": 24900,
+      "fields": {"Journal": "JE-1119-004", "Account": "5020 Shipping supplies", "Source bank txn": "BT-88428840", "Vendor invoice": "INV-55187"}
+    },
+    {
+      "id": "RCT-3001",
+      "kind": "receipt",
+      "date": "2026-11-09",
+      "description": "Staples Store #0874, Portland OR",
+      "amount_cents": 6327,
+      "fields": {"Receipt no.": "0874-1109-55231", "Items": "Copy paper (3), toner cartridge", "Paid with": "Visa ••5512", "Source": "Receipt inbox photo, uploaded 2026-11-10"}
+    },
+    {
+      "id": "RCT-3002",
+      "kind": "receipt",
+      "date": "2026-10-21",
+      "description": "Staples Store #0874, Portland OR",
+      "amount_cents": 3627,
+      "fields": {"Receipt no.": "0874-1021-41877", "Items": "Shipping labels", "Paid with": "Visa ••5512", "Source": "Receipt inbox photo, uploaded 2026-10-22"}
+    },
+    {
+      "id": "IMP-0451",
+      "kind": "import_log",
+      "date": "2026-11-07",
+      "description": "AP export harborline-ap-nov.csv",
+      "amount_cents": null,
+      "fields": {"Rows": "14", "File SHA-256": "9f2c61d0…a4e1", "Run by": "Accounting sync bot"}
+    },
+    {
+      "id": "IMP-0452",
+      "kind": "import_log",
+      "date": "2026-11-08",
+      "description": "AP export harborline-ap-nov.csv (re-run)",
+      "amount_cents": null,
+      "fields": {"Rows": "14", "File SHA-256": "9f2c61d0…a4e1", "Run by": "Accounting sync bot", "Note": "Same file checksum as IMP-0451"}
+    }
+  ],
+  "cases": [
+    {
+      "case_id": "EXC-101",
+      "type": "duplicate_entry",
+      "title": "Duplicate SaaS booking — Notion Labs $96.00",
+      "summary": "Two ledger entries book the same $96.00 Notion charge.",
+      "proposed_resolution": "Void LED-2002 (manual duplicate) and keep LED-2001 matched to bank txn BT-88412071.",
+      "source_ids": ["LED-2001", "LED-2002"],
+      "evidence_ids": ["BNK-1001"]
+    },
+    {
+      "case_id": "EXC-102",
+      "type": "duplicate_entry",
+      "title": "Duplicate supplier charge entry — Harborline Packaging $1,284.50",
+      "summary": "A repeated AP import created a second entry for one ACH payment.",
+      "proposed_resolution": "Void LED-2004 from re-run import IMP-0452 and keep LED-2003.",
+      "source_ids": ["LED-2003", "LED-2004"],
+      "evidence_ids": ["BNK-1002", "IMP-0451", "IMP-0452"]
+    },
+    {
+      "case_id": "EXC-103",
+      "type": "missing_receipt",
+      "title": "Missing receipt — Staples $63.27",
+      "summary": "An office-supplies expense has no receipt attached.",
+      "proposed_resolution": "Attach the matching receipt to LED-2005.",
+      "source_ids": ["BNK-1003", "LED-2005"],
+      "evidence_ids": ["RCT-3001", "RCT-3002"]
+    },
+    {
+      "case_id": "EXC-104",
+      "type": "unmatched_refund",
+      "title": "Unmatched refund — Canva +$119.99",
+      "summary": "A card credit sits in uncategorized income with no matching charge.",
+      "proposed_resolution": "Link the credit to the original Canva charge and reverse it out of 6120 Software subscriptions.",
+      "source_ids": ["BNK-1005", "LED-2006"],
+      "evidence_ids": ["BNK-1004", "BNK-1006", "LED-2007"]
+    },
+    {
+      "case_id": "EXC-105",
+      "type": "missing_receipt",
+      "title": "Missing receipt — Blue Heron Catering $412.00",
+      "summary": "A meals expense has no receipt, and none was found in the receipt inbox.",
+      "proposed_resolution": "Attach a receipt to LED-2008.",
+      "source_ids": ["BNK-1007", "LED-2008"],
+      "evidence_ids": []
+    },
+    {
+      "case_id": "EXC-106",
+      "type": "suspected_duplicate",
+      "title": "Suspected duplicate — Uline $249.00 twice",
+      "summary": "A rule flagged two same-vendor, same-amount charges within 7 days.",
+      "proposed_resolution": "Merge LED-2010 into LED-2009 as a duplicate.",
+      "source_ids": ["LED-2009", "LED-2010", "BNK-1008", "BNK-1009"],
+      "evidence_ids": []
+    }
+  ]
+}

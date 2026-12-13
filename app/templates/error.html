@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} · Exception Desk{% endblock %}
+{% block content %}
+<section class="card empty">
+  <h1>{{ title }}</h1>
+  <p class="lead">{{ message }}</p>
+  <a class="btn" href="/">Back to the review desk</a>
+</section>
+{% endblock %}

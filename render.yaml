@@ -1,0 +1,53 @@
+# Render Blueprint: one Python web service and one Postgres database in the same region.
+# Values marked `sync: false` are prompted for when you create the Blueprint in the dashboard.
+# STRIPE_WEBHOOK_SECRET can stay empty on the first deploy; payment actions remain disabled
+# until it is set (see README → Deploy to Render, steps 5–6).
+
+databases:
+  - name: exception-desk-db
+    databaseName: exception_desk
+    user: exception_desk
+    plan: free
+    region: singapore
+    postgresMajorVersion: "17"
+
+services:
+  - type: web
+    name: exception-desk
+    runtime: python
+    plan: free
+    region: singapore
+    buildCommand: python -m pip install -r requirements.txt
+    startCommand: alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port "$PORT"
+    healthCheckPath: /healthz
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: exception-desk-db
+          property: connectionString
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: AI_PROVIDER
+        value: auto
+      - key: GEMINI_MODEL
+        value: gemini-flash-lite-latest
+      - key: OPENAI_MODEL
+        value: gpt-5.4-mini
+      # Trust Render's proxy headers so client IPs are correct for the passcode rate limit.
+      - key: FORWARDED_ALLOW_IPS
+        value: "*"
+      - key: DEMO_ACCESS_CODE
+        sync: false
+      - key: STRIPE_SECRET_KEY
+        sync: false
+      - key: STRIPE_CUSTOMER_ID
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false
+      # Set one AI key (or neither for Manual review). Leave the unused one empty.
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false

@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Exception Desk{% endblock %}</title>
+  <link rel="stylesheet" href="/static/styles.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body {% block body_attrs %}{% endblock %}>
+  <header class="topbar">
+    <a class="brand" href="/">
+      <span class="brand__mark" aria-hidden="true">ED</span>
+      <span>
+        <span class="brand__name">Exception Desk</span>
+        <span class="brand__sub">{{ fixture.business.name }} · {{ fixture.business.close_period }} close</span>
+      </span>
+    </a>
+    <div class="topbar__meta">
+      {% if payments_enabled %}
+        <span class="pill pill--ok" title="Invoices are created in a Stripe sandbox">Stripe sandbox</span>
+      {% else %}
+        <span class="pill pill--warn" title="{{ payments_reason }}">Payments off</span>
+      {% endif %}
+      {% block header_extra %}{% endblock %}
+    </div>
+  </header>
+
+  <main class="page">
+    {% for level, message in flashes %}
+      <div class="flash flash--{{ level }}" role="status">{{ message }}</div>
+    {% endfor %}
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="footer">
+    Synthetic data only · Prepared by {{ fixture.firm.name }}, {{ fixture.firm.location }} ·
+    {{ unit_amount|usd }} per verified resolution (illustrative sandbox rate)
+  </footer>
+</body>
+</html>

@@ -1,0 +1,21 @@
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Local tooling (Python toolchain, Stripe CLI, CA bundle)
+.local/
+
+# Editors and OS
+.idea/
+.vscode/
+.DS_Store
+
+# Local screenshots and browser artifacts
+.wibey-tasks/

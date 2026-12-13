@@ -1,0 +1,20 @@
+# Local PostgreSQL for development only. Render provides the hosted database.
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: exception_desk
+      POSTGRES_PASSWORD: local_demo
+      POSTGRES_DB: exception_desk
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U exception_desk -d exception_desk"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  pgdata:

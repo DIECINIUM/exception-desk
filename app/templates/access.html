@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Sign in · Exception Desk{% endblock %}
+{% block content %}
+<section class="card access">
+  <p class="eyebrow">Usage-based bookkeeping review</p>
+  <h1>Month-end exceptions, resolved with evidence</h1>
+  <p class="lead">
+    {{ fixture.firm.name }} in {{ fixture.firm.location }} closes the books for
+    {{ fixture.business.name }}, a U.S. small business. AI suggests evidence for unmatched refunds,
+    missing receipts, and duplicate entries. A bookkeeper verifies each one, and the client pays
+    {{ unit_amount|usd }} per verified resolution on a Stripe-hosted sandbox invoice.
+  </p>
+  <form method="post" action="/access" class="access__form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="code">Demo passcode</label>
+    <input id="code" name="code" type="password" autocomplete="current-password" required autofocus>
+    {% if error %}<p class="form-error" role="alert">{{ error }}</p>{% endif %}
+    <button type="submit" class="btn btn--primary">Open the review desk</button>
+  </form>
+  <p class="muted small">Each sign-in starts a private session. Batches are visible only to the session that created them.</p>
+</section>
+{% endblock %}

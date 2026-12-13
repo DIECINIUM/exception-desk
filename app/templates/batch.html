@@ -1,0 +1,235 @@
+{% extends "base.html" %}
+{% block title %}Batch {{ short_id }} · Exception Desk{% endblock %}
+{% block body_attrs %}data-status-url="/batches/{{ batch.id }}/status" data-status="{{ status_key }}"{% endblock %}
+{% block header_extra %}
+  <span class="pill pill--{{ 'ai' if ai.mode in ('live', 'saved') else 'muted' }}">{{ ai.label }}</span>
+{% endblock %}
+
+{% macro records_table(records, selectable=False, checked=(), suggested=(), disabled=False) %}
+<div class="table-wrap">
+  <table class="records">
+    <thead>
+      <tr>
+        {% if selectable %}<th class="col-check"><span class="visually-hidden">Use as evidence</span></th>{% endif %}
+        <th>Record</th>
+        <th>Date</th>
+        <th>Description</th>
+        <th class="num">Amount</th>
+        <th>Details</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for record in records %}
+      <tr class="{{ 'is-suggested' if record.id in suggested else '' }}">
+        {% if selectable %}
+        <td class="col-check">
+          <input type="checkbox" name="evidence_ids" value="{{ record.id }}"
+                 aria-label="Use {{ record.id }} as evidence"
+                 {% if record.id in checked %}checked{% endif %} {% if disabled %}disabled{% endif %}>
+        </td>
+        {% endif %}
+        <td class="nowrap">
+          <span class="kind kind--{{ record.kind }}">{{ kind_labels[record.kind] }}</span>
+          <code>{{ record.id }}</code>
+          {% if record.id in suggested %}<span class="tag-ai">AI suggested</span>{% endif %}
+        </td>
+        <td class="nowrap">{{ record.date }}</td>
+        <td>{{ record.description }}</td>
+        <td class="num nowrap">{% if record.amount_cents is not none %}{{ record.amount_cents|usd }}{% else %}—{% endif %}</td>
+        <td class="details">
+          {% for key, value in record.fields.items() %}<span class="kv"><span class="kv__k">{{ key }}</span> {{ value }}</span>{% endfor %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endmacro %}
+
+{% block content %}
+<section class="batchbar">
+  <div>
+    <h1>Batch {{ short_id }} <span class="status status--{{ status_key }}">{{ status_label }}</span></h1>
+    <p class="muted small">
+      Created {{ batch.created_at|when }} · fixture {{ batch.fixture_version }}
+      {% if batch.closed_at %} · closed {{ batch.closed_at|when }}{% endif %}
+    </p>
+  </div>
+  <div class="batchbar__actions">
+    <form method="post" action="/batches/{{ batch.id }}/replay">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button type="submit" class="btn">Replay sample import</button>
+    </form>
+    <form method="post" action="/batches">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button type="submit" class="btn">Start fresh batch</button>
+    </form>
+  </div>
+</section>
+
+{% if batches|length > 1 %}
+<nav class="batchlist" aria-label="Your batches">
+  <span class="muted small">Your batches</span>
+  {% for item in batches %}
+    <a href="/batches/{{ item.id }}" class="chip{% if item.id == batch.id %} chip--current{% endif %}">{{ item.short }} · {{ item.label }}</a>
+  {% endfor %}
+</nav>
+{% endif %}
+
+<section class="stats" aria-label="Batch summary">
+  <div class="stat"><span class="stat__value">{{ counts.total }}</span><span class="stat__label">Exceptions</span></div>
+  <div class="stat"><span class="stat__value">{{ counts.verified }}</span><span class="stat__label">Verified</span></div>
+  <div class="stat"><span class="stat__value">{{ counts.left_open }}</span><span class="stat__label">Left open</span></div>
+  <div class="stat"><span class="stat__value">{{ counts.rejected }}</span><span class="stat__label">Rejected</span></div>
+  <div class="stat"><span class="stat__value">{{ counts.pending }}</span><span class="stat__label">Needs review</span></div>
+  <div class="stat stat--money"><span class="stat__value">{{ amount_due|usd }}</span><span class="stat__label">{{ due_label }}</span></div>
+</section>
+
+<div class="layout">
+  <div class="layout__main">
+    <section class="card ai-panel ai-panel--{{ ai.mode }}">
+      <div>
+        <span class="pill pill--{{ 'ai' if ai.mode in ('live', 'saved') else 'muted' }}">{{ ai.label }}</span>
+        <p class="small">{{ ai.detail }}</p>
+      </div>
+      {% if ai.can_run %}
+      <form method="post" action="/batches/{{ batch.id }}/suggest" data-busy-label="Asking the model…">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button type="submit" class="btn btn--secondary">Run AI review</button>
+      </form>
+      {% endif %}
+    </section>
+
+    {% for case in cases %}
+    <article class="case case--{{ case.decision }}" id="case-{{ case.ref }}">
+      <header class="case__head">
+        <div>
+          <p class="case__meta"><span class="case__ref">{{ case.ref }}</span> · {{ case.type_label }}</p>
+          <h2>{{ case.title }}</h2>
+          <p class="muted">{{ case.summary }}</p>
+        </div>
+        <span class="decision decision--{{ case.decision }}">{{ case.decision_label }}</span>
+      </header>
+
+      <p class="case__proposal"><strong>Proposed resolution:</strong> {{ case.proposed_resolution }}</p>
+
+      <h3 class="section-label">Exception records</h3>
+      {{ records_table(case.source_records) }}
+
+      {% if case.suggestion %}
+      <div class="suggestion suggestion--{{ case.suggestion.disposition }}">
+        <p class="suggestion__head">
+          <span class="pill pill--ai">{{ ai.label }}</span>
+          <strong>{{ disposition_labels[case.suggestion.disposition] }}</strong>
+          {% if case.suggestion.suggested_evidence_ids %}
+            <span class="muted small">· suggests {{ case.suggestion.suggested_evidence_ids|join(', ') }} · adds $0 until verified</span>
+          {% endif %}
+        </p>
+        <p>{{ case.suggestion.explanation }}</p>
+      </div>
+      {% endif %}
+
+      <form method="post" action="/batches/{{ batch.id }}/cases/{{ case.ref }}/decision" class="case__form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <h3 class="section-label">
+          Evidence
+          {% if case.can_verify and editable %}<span class="muted small">· select the records that support the resolution</span>{% endif %}
+        </h3>
+        {% if case.evidence_records %}
+          {{ records_table(case.evidence_records, selectable=True, checked=case.checked, suggested=case.suggested, disabled=not editable) }}
+        {% else %}
+          <p class="no-evidence">No supporting evidence was found for this case, so it can't be verified. Leave it open or reject it.</p>
+        {% endif %}
+
+        {% if editable %}
+        <div class="case__actions">
+          <button type="submit" name="action" value="verify" class="btn btn--primary"{% if not case.can_verify %} disabled{% endif %}>Verify resolution</button>
+          <button type="submit" name="action" value="reject" class="btn">Reject</button>
+          <button type="submit" name="action" value="leave_open" class="btn">Leave open</button>
+        </div>
+        {% endif %}
+        {% if case.decision == 'verified' %}
+          <p class="small muted">Verified {{ case.verified_at|when }} with {{ case.linked|join(', ') }}.</p>
+        {% elif case.decided_at %}
+          <p class="small muted">{{ case.decision_label }} {{ case.decided_at|when }}.</p>
+        {% endif %}
+      </form>
+    </article>
+    {% endfor %}
+  </div>
+
+  <aside class="layout__side">
+    <section class="card billing">
+      <h2>Client invoice</h2>
+      <p class="muted small">{{ unit_amount|usd }} per verified resolution · USD · Stripe sandbox</p>
+
+      <div class="breakdown">
+        <div class="breakdown__row">
+          <span>{{ quantity }} verified resolution{{ '' if quantity == 1 else 's' }} × {{ unit_amount|usd }}</span>
+          <strong>{{ amount|usd }}</strong>
+        </div>
+        {% if invoice %}
+        <div class="breakdown__row breakdown__row--sub">
+          <span>Line item</span><span>{{ invoice.description }}</span>
+        </div>
+        <div class="breakdown__row breakdown__row--sub">
+          <span>Stripe invoice</span>
+          <span><code>{{ invoice.stripe_invoice_id or 'pending' }}</code>{% if invoice.stripe_invoice_number %} · {{ invoice.stripe_invoice_number }}{% endif %}</span>
+        </div>
+        {% endif %}
+      </div>
+
+      <h3 class="section-label">Billed{% if invoice %} · frozen at close{% endif %}</h3>
+      <ul class="caselist">
+        {% for ref in included %}
+          <li><a href="#case-{{ ref }}">{{ ref }}</a><span>{{ unit_amount|usd }}</span></li>
+        {% else %}
+          <li class="muted">Nothing verified yet.</li>
+        {% endfor %}
+      </ul>
+      {% if excluded %}
+      <h3 class="section-label">Not billed · $0.00</h3>
+      <ul class="caselist caselist--muted">
+        {% for ref, label in excluded %}
+          <li><a href="#case-{{ ref }}">{{ ref }}</a><span>{{ label }}</span></li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+
+      {% if status_key == 'open' %}
+        {% if payments_enabled %}
+        <form method="post" action="/batches/{{ batch.id }}/close" data-busy-label="Creating Stripe invoice…">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button type="submit" class="btn btn--primary btn--block"{% if quantity == 0 %} disabled{% endif %}>Close batch &amp; create invoice</button>
+        </form>
+        <p class="small muted">
+          {% if quantity == 0 %}Verify at least one resolution to enable closing.
+          {% else %}Closing freezes these decisions and creates one Stripe invoice for {{ amount|usd }}.{% endif %}
+        </p>
+        {% else %}
+        <p class="notice notice--warn">Payment actions are disabled: {{ payments_reason }}</p>
+        {% endif %}
+      {% elif status_key == 'awaiting_payment' %}
+        <a class="btn btn--primary btn--block" href="{{ invoice.hosted_invoice_url }}" target="_blank" rel="noopener noreferrer">Pay test invoice ↗</a>
+        <p class="small muted">Opens Stripe's hosted invoice page. Test card 4242 4242 4242 4242, any future date, any CVC. This page switches to Paid when Stripe's signed event arrives.</p>
+      {% elif status_key == 'paid' %}
+        <p class="paid">Paid {{ invoice.amount_cents|usd }} · {{ invoice.paid_at|when }}</p>
+        <p class="small muted">Confirmed by signed Stripe event <code>{{ invoice.paid_event_id }}</code>.</p>
+        {% if invoice.hosted_invoice_url %}
+        <a class="btn btn--block" href="{{ invoice.hosted_invoice_url }}" target="_blank" rel="noopener noreferrer">View Stripe invoice ↗</a>
+        {% endif %}
+      {% elif status_key == 'creating' %}
+        <p class="notice">Creating the Stripe invoice. This page refreshes automatically.</p>
+      {% else %}
+        <p class="notice notice--error">{{ invoice.last_error if invoice and invoice.last_error else 'The Stripe invoice is not finished.' }}</p>
+        {% if invoice and payments_enabled %}
+        <form method="post" action="/batches/{{ batch.id }}/invoice/retry" data-busy-label="Retrying…">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button type="submit" class="btn btn--primary btn--block">Retry invoice ({{ invoice.amount_cents|usd }})</button>
+        </form>
+        {% endif %}
+      {% endif %}
+    </section>
+  </aside>
+</div>
+{% endblock %}
